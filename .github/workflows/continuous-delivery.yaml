@@ -62,32 +62,33 @@ jobs:
           go mod download
 
       - name: Build
+        env:
+          GOOS: ${{ matrix.platform.os }}
+          GOARCH: ${{ matrix.platform.arch }}
+          CGO_ENABLED: 0
         run: |
-          export GOOS=${{ matrix.platform.os }}
-          export GOARCH=${{ matrix.platform.arch }}
-          export CGO_ENABLED=0
-
           make build
 
-          if [[ ${{ matrix.platform.os }} == "windows" ]]; then
-            cp bin/script_exporter script_exporter.exe
-            tar -czf script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz script_exporter.exe
-          else
-            cp bin/script_exporter script_exporter
-            tar -czf script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz script_exporter
+          cd ./bin
+          BIN="script_exporter"
+          if [[ "$GOOS" == "windows" ]]; then
+            BIN="script_exporter.exe"
+            mv script_exporter "${BIN}"
           fi
+
+          tar -czf "script_exporter-${GOOS}-${GOARCH}.tar.gz" "${BIN}"
 
       - name: Generate Artifact Attestation
         uses: actions/attest@v4
         with:
           subject-path: |
-            script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz
+            ./bin/script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz
 
       - name: Upload Artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload ${{ github.ref_name }} script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz --clobber
+          gh release upload ${{ github.ref_name }} ./bin/script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz --clobber
 
   docker:
     name: Docker
