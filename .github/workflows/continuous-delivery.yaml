@@ -9,10 +9,24 @@ on:
       - v*
 
 jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          make_latest: true
+
   binaries:
     name: Binaries
     runs-on: ubuntu-latest
-    if: startsWith(github.event.ref, 'refs/tags/v')
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       id-token: write
       contents: write
@@ -73,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload ${{ github.ref_name }} script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz
+          gh release upload ${{ github.ref_name }} script_exporter-${{ matrix.platform.os }}-${{ matrix.platform.arch }}.tar.gz --clobber
 
   docker:
     name: Docker
