@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -104,5 +105,45 @@ func TestHandler(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, res.StatusCode, http.StatusOK)
 		require.Equal(t, "[{\"targets\":[\"script_exporter:9469\"],\"labels\":{\"__metrics_path__\":\"/probe\",\"__param_params\":\"\",\"__param_script\":\"test\",\"__scheme__\":\"http\"}}]", string(data))
+	})
+
+	t.Run("should handle IPv6 hosts", func(t *testing.T) {
+		var c = config.Config{
+			Scripts: []config.Script{{
+				Name:    "test",
+				Command: []string{"test"},
+			}},
+		}
+
+		for _, tc := range []struct {
+			name          string
+			host          string
+			discoveryHost string
+			expected      string
+		}{
+			{name: "host with port", host: "[2001:db8::1]:9469", expected: "[2001:db8::1]:9469"},
+			{name: "host without port", host: "[2001:db8::1]", expected: "[2001:db8::1]:9469"},
+			{name: "discovery host", host: "localhost:9469", discoveryHost: "2001:db8::1", expected: "[2001:db8::1]:9469"},
+			{name: "bracketed discovery host", host: "localhost:9469", discoveryHost: "[2001:db8::1]", expected: "[2001:db8::1]:9469"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://localhost:9469/discovery", nil)
+				req.Host = tc.host
+				w := httptest.NewRecorder()
+
+				Handler(w, req, &c, nil, tc.discoveryHost, "", "", "")
+
+				res := w.Result()
+				defer res.Body.Close()
+				data, err := io.ReadAll(res.Body)
+				require.NoError(t, err)
+				require.Equal(t, http.StatusOK, res.StatusCode)
+
+				var targets []target
+				require.NoError(t, json.Unmarshal(data, &targets))
+				require.Len(t, targets, 1)
+				require.Equal(t, []string{tc.expected}, targets[0].Targets)
+			})
+		}
 	})
 }

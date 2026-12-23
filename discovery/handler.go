@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"path"
 	"strings"
@@ -19,12 +20,9 @@ type target struct {
 func Handler(w http.ResponseWriter, r *http.Request, c *config.Config, logger *slog.Logger, discoveryHost string, discoveryPort string, discoveryScheme string, routePrefix string) {
 	w.Header().Set("Content-Type", "application/json")
 
-	host := ""
-	port := ""
-	if strings.Contains(r.Host, ":") {
-		host = strings.Split(r.Host, ":")[0]
-		port = strings.Split(r.Host, ":")[1]
-	} else {
+	host, port, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		// The host has no port (or is a bare IPv6 address): use the default port.
 		host = r.Host
 		port = "9469"
 	}
@@ -36,6 +34,7 @@ func Handler(w http.ResponseWriter, r *http.Request, c *config.Config, logger *s
 	if discoveryHost != "" {
 		host = discoveryHost
 	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	if discoveryPort != "" {
 		port = discoveryPort
 	}
@@ -66,7 +65,7 @@ func Handler(w http.ResponseWriter, r *http.Request, c *config.Config, logger *s
 		labels["__param_params"] = strings.Join(params, ",")
 
 		targets = append(targets, target{
-			Targets: []string{fmt.Sprintf("%s:%s", host, port)},
+			Targets: []string{net.JoinHostPort(host, port)},
 			Labels:  labels,
 		})
 	}
