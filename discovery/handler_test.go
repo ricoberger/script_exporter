@@ -124,6 +124,7 @@ func TestHandler(t *testing.T) {
 			{name: "host with port", host: "[2001:db8::1]:9469", expected: "[2001:db8::1]:9469"},
 			{name: "host without port", host: "[2001:db8::1]", expected: "[2001:db8::1]:9469"},
 			{name: "discovery host", host: "localhost:9469", discoveryHost: "2001:db8::1", expected: "[2001:db8::1]:9469"},
+			{name: "bracketed discovery host", host: "localhost:9469", discoveryHost: "[2001:db8::1]", expected: "[2001:db8::1]:9469"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://localhost:9469/discovery", nil)
@@ -136,6 +137,7 @@ func TestHandler(t *testing.T) {
 				defer res.Body.Close()
 				data, err := io.ReadAll(res.Body)
 				require.NoError(t, err)
+				require.Equal(t, http.StatusOK, res.StatusCode)
 
 				var targets []target
 				require.NoError(t, json.Unmarshal(data, &targets))

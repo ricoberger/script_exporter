@@ -23,7 +23,7 @@ func Handler(w http.ResponseWriter, r *http.Request, c *config.Config, logger *s
 	host, port, err := net.SplitHostPort(r.Host)
 	if err != nil {
 		// The host has no port (or is a bare IPv6 address): use the default port.
-		host = strings.TrimSuffix(strings.TrimPrefix(r.Host, "["), "]")
+		host = r.Host
 		port = "9469"
 	}
 	scheme := "http"
@@ -34,6 +34,7 @@ func Handler(w http.ResponseWriter, r *http.Request, c *config.Config, logger *s
 	if discoveryHost != "" {
 		host = discoveryHost
 	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	if discoveryPort != "" {
 		port = discoveryPort
 	}
