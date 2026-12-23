@@ -223,4 +223,45 @@ func TestHandler(t *testing.T) {
 		require.Equal(t, http.StatusOK, res2.StatusCode)
 		require.Less(t, time.Since(startTime2).Seconds(), float64(2))
 	})
+
+	t.Run("should cache result per query parameters", func(t *testing.T) {
+		cacheDuration := float64(10)
+
+		var c = config.Config{
+			Scripts: []config.Script{{
+				Name:    "test-params",
+				Command: []string{"sh", "-c", `echo "result{target=\"$target\"} 1"`},
+				Cache: config.Cache{
+					Duration: &cacheDuration,
+				},
+			}},
+		}
+
+		probe := func(query string, noArgs bool) string {
+			req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "/probe?script=test-params&"+query, nil)
+			w := httptest.NewRecorder()
+
+			Handler(w, req, &c, logger, false, 0.5, noArgs)
+
+			return w.Body.String()
+		}
+
+		first := probe("target=a", false)
+		require.Contains(t, first, `result{target="a"} 1`)
+		require.Contains(t, first, `script_cached{script="test-params"} 0`)
+
+		second := probe("target=b", false)
+		require.Contains(t, second, `result{target="b"} 1`)
+		require.Contains(t, second, `script_cached{script="test-params"} 0`)
+
+		third := probe("target=a", false)
+		require.Contains(t, third, `result{target="a"} 1`)
+		require.Contains(t, third, `script_cached{script="test-params"} 1`)
+
+		// The parameters are not passed as arguments with "--script.no-args".
+		fourth := probe("params=target&target=c", true)
+		require.Contains(t, fourth, `result{target="c"} 1`)
+		fifth := probe("params=target&target=d", true)
+		require.Contains(t, fifth, `result{target="d"} 1`)
+	})
 }

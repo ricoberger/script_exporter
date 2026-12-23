@@ -120,7 +120,7 @@ func handleScript(script *config.Script, params url.Values, logger *slog.Logger,
 	// Check if the result of the script is cached and not stale. If this is the
 	// case the getCacheResult function will return a scriptResult which we can
 	// directly return.
-	if cachedResult := getCacheResult(script, scriptParamValues, false); cachedResult != nil {
+	if cachedResult := getCacheResult(script, params, false); cachedResult != nil {
 		cachedResult.startTime = result.startTime
 		cachedResult.cached = 1
 
@@ -164,7 +164,7 @@ func handleScript(script *config.Script, params url.Values, logger *slog.Logger,
 		result.success = 0
 
 		if script.Cache.UseExpiredCacheOnError {
-			if cachedResult := getCacheResult(script, scriptParamValues, true); cachedResult != nil {
+			if cachedResult := getCacheResult(script, params, true); cachedResult != nil {
 				cachedResult.startTime = result.startTime
 				cachedResult.cached = 1
 
@@ -174,13 +174,13 @@ func handleScript(script *config.Script, params url.Values, logger *slog.Logger,
 		}
 
 		if script.Cache.CacheOnError {
-			setCacheResult(script, scriptParamValues, result)
+			setCacheResult(script, params, result)
 		}
 
 		return generateScriptMetrics(script, result)
 	}
 
-	setCacheResult(script, scriptParamValues, result)
+	setCacheResult(script, params, result)
 	return generateScriptMetrics(script, result)
 }
 

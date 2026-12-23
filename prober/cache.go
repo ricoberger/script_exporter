@@ -2,7 +2,8 @@ package prober
 
 import (
 	"fmt"
-	"strings"
+	"maps"
+	"net/url"
 	"sync"
 	"time"
 
@@ -17,11 +18,16 @@ type cacheEntry struct {
 	result    scriptResult
 }
 
-func getCacheKey(script *config.Script, scriptParamValues []string) string {
-	return fmt.Sprintf("%s--%s", script.Name, strings.Join(scriptParamValues, "-"))
+// getCacheKey returns the key for a script and the query parameters of a probe.
+// All parameters are part of the key, because they are passed to the script as
+// environment variables, also when they are not used as arguments.
+func getCacheKey(script *config.Script, params url.Values) string {
+	keyParams := maps.Clone(params)
+	delete(keyParams, "script")
+	return fmt.Sprintf("%s--%s", script.Name, keyParams.Encode())
 }
 
-func getCacheResult(script *config.Script, scriptParamValues []string, useExpiredCache bool) *scriptResult {
+func getCacheResult(script *config.Script, params url.Values, useExpiredCache bool) *scriptResult {
 	cacheLock.RLock()
 	defer cacheLock.RUnlock()
 
@@ -29,7 +35,7 @@ func getCacheResult(script *config.Script, scriptParamValues []string, useExpire
 		return nil
 	}
 
-	if entry, ok := cache[getCacheKey(script, scriptParamValues)]; ok {
+	if entry, ok := cache[getCacheKey(script, params)]; ok {
 		if entry.cacheTime.Add(time.Duration(*script.Cache.Duration*float64(time.Second))).After(time.Now()) || useExpiredCache {
 			return &entry.result
 		}
@@ -38,7 +44,7 @@ func getCacheResult(script *config.Script, scriptParamValues []string, useExpire
 	return nil
 }
 
-func setCacheResult(script *config.Script, scriptParamValues []string, result scriptResult) {
+func setCacheResult(script *config.Script, params url.Values, result scriptResult) {
 	cacheLock.Lock()
 	defer cacheLock.Unlock()
 
@@ -50,7 +56,7 @@ func setCacheResult(script *config.Script, scriptParamValues []string, result sc
 		cache = make(map[string]cacheEntry)
 	}
 
-	cache[getCacheKey(script, scriptParamValues)] = cacheEntry{
+	cache[getCacheKey(script, params)] = cacheEntry{
 		cacheTime: time.Now(),
 		result:    result,
 	}
