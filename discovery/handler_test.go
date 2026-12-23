@@ -146,4 +146,41 @@ func TestHandler(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("should sort discovery params deterministically", func(t *testing.T) {
+		var c = config.Config{
+			Scripts: []config.Script{{
+				Name:    "test",
+				Command: []string{"test"},
+				Discovery: config.Discovery{
+					Params: map[string]string{
+						"zebra":  "1",
+						"alpha":  "2",
+						"middle": "3",
+					},
+				},
+			}},
+		}
+
+		for range 10 {
+			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://localhost:9469/discovery", nil)
+			w := httptest.NewRecorder()
+
+			Handler(w, req, &c, nil, "", "", "", "")
+
+			res := w.Result()
+			data, err := io.ReadAll(res.Body)
+			res.Body.Close()
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, res.StatusCode)
+
+			var targets []target
+			require.NoError(t, json.Unmarshal(data, &targets))
+			require.Len(t, targets, 1)
+			require.Equal(t, "alpha,middle,zebra", targets[0].Labels["__param_params"])
+			require.Equal(t, "2", targets[0].Labels["__param_alpha"])
+			require.Equal(t, "3", targets[0].Labels["__param_middle"])
+			require.Equal(t, "1", targets[0].Labels["__param_zebra"])
+		}
+	})
 }

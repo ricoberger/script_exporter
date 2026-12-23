@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/ricoberger/script_exporter/config"
@@ -62,6 +63,7 @@ func Handler(w http.ResponseWriter, r *http.Request, c *config.Config, logger *s
 			params = append(params, key)
 			labels[fmt.Sprintf("__param_%s", key)] = value
 		}
+		slices.Sort(params)
 		labels["__param_params"] = strings.Join(params, ",")
 
 		targets = append(targets, target{
